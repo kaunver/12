@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=yes,minimum-scale=0.5,maximum-scale=4.0">
+<title>SFERA PRO — 360° VR Capture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=JetBrains+Mono:wght@300;400;500;700&family=Outfit:wght@200;300;400;600&display=swap');
+:root{
+  --bg:#060810;--surface:rgba(8,12,20,.96);--rim:rgba(255,255,255,.055);
+  --gold:#d4a843;--gold2:#f5cc6a;--ice:#64c8e8;--green:#42d98a;
+  --hot:#f06840;--red:#e84060;--dim:rgba(255,255,255,.2);
+  --txt:rgba(255,255,255,.9);--sub:rgba(255,255,255,.38);
+  --mono:'JetBrains Mono',monospace;--body:'Outfit',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100dvw;height:100dvh;overflow:hidden;background:var(--bg);color:var(--txt);font-family:var(--body);touch-action:manipulation}
+
+/* ══ SPLASH ══ */
+#splash{position:fixed;inset:0;z-index:1000;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:36px}
+.slogo{font-family:'Bebas Neue';font-size:clamp(64px,18vw,108px);letter-spacing:14px;background:linear-gradient(135deg,var(--gold),var(--gold2),var(--ice));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1;text-shadow:none}
+.stagline{font-family:var(--mono);font-size:10px;letter-spacing:5px;color:var(--sub);text-transform:uppercase;text-align:center}
+.sdesc{font-size:13px;color:var(--sub);text-align:center;max-width:300px;line-height:1.75}
+.sfeats{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:320px}
+.sfeat{padding:5px 12px;border:1px solid rgba(212,168,67,.25);border-radius:1px;font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:rgba(212,168,67,.7)}
+.sbtn{margin-top:6px;padding:13px 44px;border-radius:2px;background:transparent;border:1px solid var(--gold);color:var(--gold);font-family:var(--mono);font-size:11px;letter-spacing:3px;cursor:pointer;transition:all .2s;text-transform:uppercase}
+.sbtn:active{background:var(--gold);color:var(--bg)}
+.snote{font-size:10px;color:rgba(255,255,255,.22);text-align:center;max-width:260px;line-height:1.6}
+
+/* ══ CAMERA ══ */
+#cam{position:fixed;inset:0;background:#000;display:none}
+#vid{width:100%;height:100%;object-fit:cover;display:block}
+#cap{display:none}
+
+/* ══ RETICLE ══ */
+#ret{position:fixed;inset:0;pointer-events:none;z-index:20;display:none}
+.rh,.rv{position:absolute;background:rgba(212,168,67,.12)}
+.rh{height:1px;left:0;right:0}.rv{width:1px;top:0;bottom:0}
+.rh.r1{top:33.3%}.rh.r2{top:66.6%}.rv.v1{left:33.3%}.rv.v2{left:66.6%}
+.rc{position:absolute;width:20px;height:20px;border-color:var(--gold);border-style:solid;opacity:.55}
+.rc.tl{top:calc(50% - 46px);left:calc(50% - 46px);border-width:1.5px 0 0 1.5px}
+.rc.tr{top:calc(50% - 46px);right:calc(50% - 46px);border-width:1.5px 1.5px 0 0}
+.rc.bl{bottom:calc(50% - 46px);left:calc(50% - 46px);border-width:0 0 1.5px 1.5px}
+.rc.br{bottom:calc(50% - 46px);right:calc(50% - 46px);border-width:0 1.5px 1.5px 0}
+/* Target ring — shown when aligned */
+#targetRing{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:100px;height:100px;border-radius:50%;border:2px solid rgba(66,217,138,0);pointer-events:none;z-index:25;transition:all .3s}
+#targetRing.aligned{border-color:var(--green);box-shadow:0 0 40px rgba(66,217,138,.35);animation:trpulse 1s ease-in-out infinite}
+@keyframes trpulse{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.08)}}
+
+/* ══ TOP HUD ══ */
+#topHud{position:fixed;top:0;left:0;right:0;z-index:60;padding:12px 16px 10px;background:linear-gradient(to bottom,rgba(6,8,16,.95),transparent);display:none;align-items:center;gap:12px}
+.brand{font-family:'Bebas Neue';font-size:20px;letter-spacing:5px;color:var(--gold);flex-shrink:0}
+#ptrack{flex:1;height:2px;background:rgba(255,255,255,.07);border-radius:1px;overflow:hidden}
+#pfill{height:100%;width:0%;background:linear-gradient(90deg,var(--gold),var(--green));border-radius:1px;transition:width .6s cubic-bezier(.22,1,.36,1)}
+#pcnt{font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--dim);flex-shrink:0;white-space:nowrap}
+
+/* ══ COMPASS INDICATOR ══ */
+#compass{position:fixed;top:56px;right:14px;z-index:60;display:none;flex-direction:column;align-items:center;gap:2px}
+#compassDial{width:44px;height:44px;position:relative;flex-shrink:0}
+#compassDial svg{width:100%;height:100%}
+#compassLabel{font-family:var(--mono);font-size:8px;letter-spacing:2px;color:var(--sub);text-transform:uppercase}
+#northAngle{font-family:var(--mono);font-size:8px;color:var(--gold);letter-spacing:1px}
+
+/* ══ SPHERE GUIDE (3D-ish dot grid) ══ */
+#sphereGuide{position:fixed;left:50%;bottom:172px;transform:translateX(-50%);z-index:55;display:none;width:min(300px,84vw);height:min(155px,44vw)}
+
+/* ══ LIVE GUIDE OVERLAY ══ */
+#liveGuide{position:fixed;inset:0;pointer-events:none;z-index:30;display:none}
+/* Arrow pointing to target */
+#guideArrow{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:35;pointer-events:none;display:none;flex-direction:column;align-items:center;gap:5px;transition:transform .2s}
+#arrowSvg{width:52px;height:52px;filter:drop-shadow(0 0 8px var(--hot))}
+#arrowLabel{font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--hot);text-transform:uppercase;text-shadow:0 0 10px rgba(240,104,64,.6)}
+/* Pitch meter left side */
+#pitchMeter{position:fixed;left:10px;top:50%;transform:translateY(-50%);z-index:55;display:none;flex-direction:column;align-items:center;gap:4px;width:28px}
+#pitchTrack{width:4px;height:90px;background:rgba(255,255,255,.07);border-radius:2px;position:relative;overflow:hidden}
+#pitchFill{position:absolute;bottom:0;width:100%;background:linear-gradient(to top,var(--hot),var(--green));border-radius:2px;transition:height .1s}
+#pitchCaret{position:absolute;width:100%;height:2px;background:var(--gold);top:50%;transform:translateY(-50%)}
+#pitchLabel{font-family:var(--mono);font-size:7px;letter-spacing:1px;color:var(--sub);writing-mode:vertical-rl;white-space:nowrap}
+/* Az meter bottom */
+#azMeter{position:fixed;bottom:170px;left:50%;transform:translateX(-50%);z-index:55;display:none;align-items:center;gap:6px;white-space:nowrap}
+#azTrack{width:min(160px,44vw);height:4px;background:rgba(255,255,255,.07);border-radius:2px;position:relative;overflow:hidden}
+#azFill{height:100%;background:linear-gradient(90deg,var(--hot),var(--green));border-radius:2px;transition:width .1s}
+#azLabel{font-family:var(--mono);font-size:8px;color:var(--sub);letter-spacing:1px}
+
+/* ══ ALIGN RING (center) ══ */
+#alignBox{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:32;pointer-events:none;display:none;flex-direction:column;align-items:center;gap:5px}
+#alignRing{width:80px;height:80px;border-radius:50%;border:2px solid rgba(255,255,255,.1);position:relative;display:flex;align-items:center;justify-content:center}
+#alignDot{width:12px;height:12px;border-radius:50%;background:var(--hot);box-shadow:0 0 12px var(--hot);position:absolute;transition:transform .12s}
+#alignCenter{width:16px;height:16px;border-radius:50%;border:2px solid var(--green);opacity:.6}
+#alignPct{font-family:'Bebas Neue';font-size:26px;letter-spacing:2px;color:var(--ice)}
+#alignText{font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--dim);text-transform:uppercase}
+
+/* ══ SHOT DOT NODES (on sphere SVG) ══ */
+.snode{cursor:pointer;transition:all .22s}
+.snode circle.ring{fill:rgba(6,8,16,.75);transition:all .22s}
+.snode text{font-family:'JetBrains Mono';font-size:6px;fill:rgba(255,255,255,.4);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.snode.captured circle.ring{fill:rgba(42,217,138,.15);stroke:var(--green)!important}
+.snode.captured text{fill:var(--green)}
+.snode.active circle.ring{fill:rgba(240,104,64,.2);stroke:var(--hot)!important;filter:drop-shadow(0 0 6px rgba(240,104,64,.6))}
+.snode.active text{fill:var(--hot)}
+
+/* ══ BOTTOM PANEL ══ */
+#btm{position:fixed;bottom:0;left:0;right:0;z-index:60;padding:10px 16px 24px;background:linear-gradient(to top,rgba(6,8,16,.98) 65%,transparent);display:none;flex-direction:column;gap:9px}
+#modeRow{display:flex;align-items:center;justify-content:center;gap:5px}
+.mtab{padding:7px 16px;border-radius:1px;background:transparent;border:1px solid rgba(255,255,255,.1);color:var(--sub);font-family:var(--mono);font-size:9px;letter-spacing:2px;cursor:pointer;transition:all .2s;text-transform:uppercase}
+.mtab.on{background:var(--gold);border-color:var(--gold);color:var(--bg)}
+#actRow{display:flex;align-items:center;gap:12px}
+#capBtn{width:66px;height:66px;flex-shrink:0;border-radius:50%;border:2px solid var(--gold);background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 0 28px rgba(212,168,67,.18);position:relative;transition:all .15s}
+#capBtn::before{content:'';width:52px;height:52px;border-radius:50%;background:var(--gold);transition:all .15s}
+#capBtn:active::before{transform:scale(.84);opacity:.7}
+#capBtn.locked{opacity:.3;pointer-events:none}
+#stBlock{flex:1;display:flex;flex-direction:column;gap:3px}
+#stHead{font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--gold);text-transform:uppercase}
+#stBody{font-size:12px;color:var(--sub);line-height:1.5}
+#stBody b{color:var(--txt)}
+.act2btn{padding:10px 11px;border-radius:1px;border:1px solid rgba(255,255,255,.1);background:transparent;color:var(--sub);font-family:var(--mono);font-size:8px;letter-spacing:1.5px;cursor:pointer;transition:all .2s;text-align:center;text-transform:uppercase;white-space:nowrap;line-height:1.5}
+.act2btn.lit{border-color:var(--ice);color:var(--ice);box-shadow:0 0 16px rgba(100,200,232,.3)}
+
+/* ══ THUMB ══ */
+#thumbs{position:fixed;bottom:167px;left:0;right:0;height:38px;z-index:50;display:none;overflow-x:auto;overflow-y:hidden;gap:3px;padding:0 8px;scrollbar-width:none;align-items:center}
+#thumbs::-webkit-scrollbar{display:none}
+.th{width:36px;height:34px;flex-shrink:0;border-radius:2px;object-fit:cover;border:1px solid rgba(42,217,138,.4);opacity:.8}
+
+/* ══ FLASH ══ */
+#fl{position:fixed;inset:0;z-index:400;background:#fff;opacity:0;pointer-events:none;transition:opacity .07s}
+#fl.on{opacity:.9;transition:none}
+
+/* ══ TOAST ══ */
+#toast{position:fixed;top:64px;left:50%;transform:translateX(-50%) translateY(-6px);background:rgba(6,8,16,.93);border:1px solid rgba(255,255,255,.1);color:var(--txt);padding:7px 20px;border-radius:1px;font-family:var(--mono);font-size:10px;letter-spacing:2px;z-index:800;pointer-events:none;opacity:0;transition:all .3s;white-space:nowrap;text-transform:uppercase}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ══ ZOOM ══ */
+#zoom{position:fixed;top:58px;right:14px;z-index:62;font-family:var(--mono);font-size:10px;letter-spacing:1px;color:var(--gold);opacity:0;transition:opacity .3s}
+#zoom.show{opacity:1}
+
+/* ══ VIEWER ══ */
+#vwr{position:fixed;inset:0;z-index:700;background:#000;display:none;flex-direction:column}
+#vwr.open{display:flex}
+#vNav{position:absolute;top:0;left:0;right:0;z-index:10;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(to bottom,rgba(6,8,16,.88),transparent)}
+#vTitle{font-family:'Bebas Neue';font-size:18px;letter-spacing:5px;color:var(--gold)}
+.vbtn{padding:6px 16px;border-radius:1px;border:1px solid rgba(255,255,255,.12);background:transparent;color:var(--sub);font-family:var(--mono);font-size:9px;letter-spacing:2px;cursor:pointer;transition:all .2s}
+.vbtn:hover{border-color:var(--gold);color:var(--gold)}
+#glc{width:100%;flex:1;display:block;cursor:grab;touch-action:none;outline:none}
+#glc:active{cursor:grabbing}
+#vFoot{position:absolute;bottom:0;left:0;right:0;padding:14px;background:linear-gradient(to top,rgba(6,8,16,.8),transparent);display:flex;align-items:center;justify-content:center;gap:8px;pointer-events:none}
+.fpill{padding:5px 14px;border-radius:20px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);font-family:var(--mono);font-size:8px;letter-spacing:2px;color:var(--sub)}
+#vShotCount{color:var(--gold)}
+/* VR quality badge */
+#vrq{position:absolute;top:56px;right:14px;font-family:var(--mono);font-size:8px;letter-spacing:1px;color:var(--green);z-index:11;text-transform:uppercase}
+</style>
+</head>
+<body>
+
+<!-- ══ SPLASH ══ -->
+<div id="splash">
+  <div class="slogo">SFERA</div>
+  <div class="stagline">Professional 360° VR Capture</div>
+  <div class="sfeats">
+    <span class="sfeat">COMPASS AUTO-ALIGN</span>
+    <span class="sfeat">GYRO GUIDE</span>
+    <span class="sfeat">36 SHOT GRID</span>
+    <span class="sfeat">WEBGL VR VIEWER</span>
+  </div>
+  <div class="sdesc">Phone automatically detects North. Camera guides you through every shot. Output renders as a full 360° VR skybox.</div>
+  <button class="sbtn" onclick="boot()">Initialize System</button>
+  <div class="snote">Requires camera + motion sensor + compass access. Best results outdoors or in open space.</div>
+</div>
+
+<!-- ══ CAMERA ══ -->
+<div id="cam"><video id="vid" autoplay playsinline muted></video><canvas id="cap"></canvas></div>
+
+<!-- ══ RETICLE ══ -->
+<div id="ret">
+  <div class="rh r1"></div><div class="rh r2"></div><div class="rv v1"></div><div class="rv v2"></div>
+  <div class="rc tl"></div><div class="rc tr"></div><div class="rc bl"></div><div class="rc br"></div>
+</div>
+<div id="targetRing"></div>
+
+<!-- ══ TOP HUD ══ -->
+<div id="topHud"><div class="brand">SFERA</div><div id="ptrack"><div id="pfill"></div></div><div id="pcnt">0 / 36</div></div>
+
+<!-- ══ COMPASS ══ -->
+<div id="compass" style="display:none;position:fixed;top:52px;right:12px;z-index:60;flex-direction:column;align-items:center;gap:2px">
+  <svg id="compassDial" width="44" height="44" viewBox="0 0 44 44">
+    <circle cx="22" cy="22" r="20" fill="rgba(6,8,16,.8)" stroke="rgba(255,255,255,.1)" stroke-width="1"/>
+    <g id="compassNeedle" transform="rotate(0,22,22)">
+      <polygon points="22,6 25,22 22,20 19,22" fill="var(--red)"/>
+      <polygon points="22,38 25,22 22,24 19,22" fill="rgba(255,255,255,.3)"/>
+    </g>
+    <circle cx="22" cy="22" r="2.5" fill="var(--bg)"/>
+    <text x="22" y="4" fill="var(--red)" font-size="5" font-family="JetBrains Mono" text-anchor="middle">N</text>
+  </svg>
+  <div id="northAngle" style="font-family:var(--mono);font-size:8px;color:var(--gold);letter-spacing:1px">0°</div>
+</div>
+
+<!-- ══ SPHERE GUIDE SVG ══ -->
+<div id="sphereGuide"><svg id="sgSvg" width="100%" height="100%" viewBox="0 0 300 155" preserveAspectRatio="xMidYMid meet"></svg></div>
+
+<!-- ══ LIVE GUIDE ══ -->
+<div id="guideArrow">
+  <svg id="arrowSvg" viewBox="0 0 52 52">
+    <circle cx="26" cy="26" r="24" fill="rgba(240,104,64,.15)" stroke="rgba(240,104,64,.4)" stroke-width="1.5"/>
+    <polygon id="arrowPoly" points="26,8 32,26 26,22 20,26" fill="var(--hot)"/>
+  </svg>
+  <div id="arrowLabel">ROTATE</div>
+</div>
+
+<!-- ══ PITCH METER ══ -->
+<div id="pitchMeter">
+  <div style="font-family:var(--mono);font-size:7px;color:var(--sub);letter-spacing:1px">▲</div>
+  <div id="pitchTrack"><div id="pitchCaret"></div><div id="pitchFill"></div></div>
+  <div style="font-family:var(--mono);font-size:7px;color:var(--sub);letter-spacing:1px">▼</div>
+  <div id="pitchLabel" style="font-family:var(--mono);font-size:7px;color:var(--sub);letter-spacing:1px;margin-top:2px">PITCH</div>
+</div>
+
+<div id="azMeter" style="display:none;position:fixed;bottom:170px;left:50%;transform:translateX(-50%);z-index:55;align-items:center;gap:6px">
+  <div style="font-family:var(--mono);font-size:8px;color:var(--sub)">AZ</div>
+  <div id="azTrack" style="width:min(150px,42vw);height:4px;background:rgba(255,255,255,.07);border-radius:2px;overflow:hidden"><div id="azFill" style="height:100%;background:linear-gradient(90deg,var(--hot),var(--green));border-radius:2px;transition:width .1s"></div></div>
+  <div id="azLabel" style="font-family:var(--mono);font-size:8px;color:var(--sub)">0°</div>
+</div>
+
+<!-- ══ ALIGN BOX ══ -->
+<div id="alignBox">
+  <div id="alignPct">0%</div>
+  <div id="alignRing"><div id="alignCenter"></div><div id="alignDot"></div></div>
+  <div id="alignText">AIM AT TARGET</div>
+</div>
+
+<!-- ══ THUMBS ══ -->
+<div id="thumbs"></div>
+
+<!-- ══ BOTTOM ══ -->
+<div id="btm">
+  <div id="modeRow">
+    <button class="mtab on" id="tabM" onclick="setMode('manual')">Manual</button>
+    <button class="mtab" id="tabA" onclick="setMode('auto')">Gyro Auto</button>
+    <button class="mtab" id="tabV" onclick="openViewer()">View VR ▶</button>
+  </div>
+  <div id="actRow">
+    <button class="act2btn" onclick="resetAll()">Reset</button>
+    <button id="capBtn" onclick="doCapture()"></button>
+    <div id="stBlock"><div id="stHead">Ready</div><div id="stBody">Select shot on grid above</div></div>
+    <button class="act2btn lit" id="vrBtn" onclick="openViewer()">VR<br>VIEW</button>
+  </div>
+</div>
+
+<!-- ══ FLASH / TOAST / ZOOM ══ -->
+<div id="fl"></div>
+<div id="toast"></div>
+<div id="zoom"></div>
+
+<!-- ══ VR VIEWER ══ -->
+<div id="vwr">
+  <div id="vNav">
+    <div id="vTitle">SFERA 360° VR</div>
+    <div style="display:flex;gap:8px">
+      <button class="vbtn" onclick="toggleAutoSpin()">⟳ SPIN</button>
+      <button class="vbtn" onclick="closeViewer()">✕ EXIT</button>
+    </div>
+  </div>
+  <canvas id="glc" tabindex="0"></canvas>
+  <div id="vFoot">
+    <div class="fpill">DRAG · LOOK</div>
+    <div class="fpill">PINCH · ZOOM</div>
+    <div class="fpill" id="vShotCount">0 SHOTS</div>
+  </div>
+  <div id="vrq"></div>
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════
+   SHOT GRID — 36 SHOTS for full sphere coverage
+   
+   Ring UP    (+75°) — 8 shots — azimuth 0,45,90...315
+   Ring HIGH  (+45°) — 8 shots — azimuth 22.5,67.5... (offset for coverage)
+   Ring MID   (  0°) — 8 shots — azimuth 0,45,90...315
+   Ring LOW   (-45°) — 8 shots — azimuth 22.5,67.5... (offset)
+   Ring DOWN  (-75°) — 4 shots — azimuth 0,90,180,270
+   
+   Total = 8+8+8+8+4 = 36 shots
+   Each shot covers ~60°H × 45°V with ~30% overlap → full sphere
+══════════════════════════════════════════════════════════════ */
+
+const RINGS_DEF = [
+  { id:'Z', pitch:75,  count:8,  azOffset:0,    label:'UP',   col:'#c8a96e' },
+  { id:'H', pitch:45,  count:8,  azOffset:22.5, label:'HIGH', col:'#64c8e8' },
+  { id:'M', pitch:0,   count:8,  azOffset:0,    label:'EYE',  col:'#42d98a' },
+  { id:'L', pitch:-45, count:8,  azOffset:22.5, label:'LOW',  col:'#e87040' },
+  { id:'D', pitch:-75, count:4,  azOffset:0,    label:'DOWN', col:'#e84060' },
+];
+// World az = northOffset + shotAzDeg (northOffset is set by compass)
+let northOffset = 0; // degrees — compass-derived true north offset
+let compassReady = false;
+
+let SHOTS = [];
+function buildShots() {
+  SHOTS = [];
+  RINGS_DEF.forEach(ring => {
+    const step = 360 / ring.count;
+    for(let i=0; i<ring.count; i++) {
+      const azDeg = ring.azOffset + i * step;
+      const azLabel = azToLabel(azDeg);
+      SHOTS.push({
+        idx:   SHOTS.length,
+        ring:  ring.id,
+        ringCol: ring.col,
+        pitch: ring.pitch,
+        azDeg: azDeg,         // shot-local azimuth (0=North)
+        azLabel: azLabel,
+        id:    `${ring.id}-${i}`,
+        dir:   sphereDir(azDeg, ring.pitch)
+      });
+    }
+  });
+}
+
+function azToLabel(az) {
+  const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  return dirs[Math.round(az / 22.5) % 16];
+}
+
+function sphereDir(azDeg, pitchDeg) {
+  const a = azDeg * Math.PI/180, p = pitchDeg * Math.PI/180;
+  return { x: Math.sin(a)*Math.cos(p), y: Math.sin(p), z: Math.cos(a)*Math.cos(p) };
+}
+
+function worldAz(shot) { return (shot.azDeg + northOffset + 360) % 360; }
+
+/* ══ STATE ══ */
+let mode = 'manual';
+let activeIdx = null;
+let captured = {};    // id → dataURL
+let stream = null, vtrack = null, curZoom = 1;
+let gyroOn = false;
+let gA=0, gB=0, gG=0; // smoothed alpha,beta,gamma
+let gS = {a:0,b:0,g:0};
+let autoLock = false;
+let heading = 0;      // device compass heading (true north = 0)
+let headingSmooth = 0;
+
+/* ══ BOOT ══ */
+async function boot() {
+  document.getElementById('splash').style.display = 'none';
+  buildShots();
+  await startCamera();
+  await initCompass();
+  showUI();
+  drawSphereGrid();
+  updateProgress();
+  loop();
+  toast('System online — compass calibrating...');
+}
+
+async function startCamera() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video:{ facingMode:{ideal:'environment'}, width:{ideal:4096,min:1920}, height:{ideal:2160,min:1080}, frameRate:{ideal:60,min:30} },
+      audio:false
+    });
+    document.getElementById('vid').srcObject = stream;
+    vtrack = stream.getVideoTracks()[0];
+    toast('Camera active');
+  } catch(e) { toast('Camera: '+e.message); }
+}
+
+async function initCompass() {
+  // iOS compass permission
+  if(typeof DeviceOrientationEvent?.requestPermission === 'function') {
+    try { const r = await DeviceOrientationEvent.requestPermission(); if(r!=='granted') return; } catch(e){}
+  }
+  window.addEventListener('deviceorientationabsolute', onOrient, true);
+  window.addEventListener('deviceorientation', onOrient, true);
+  gyroOn = true;
+}
+
+function lerp(a,b,t){return a+(b-a)*t}
+function lerpAng(a,b,t){ let d=((b-a+540)%360)-180; return (a+d*t+360)%360 }
+
+function onOrient(e) {
+  const K=0.1;
+  gS.a = lerpAng(gS.a, e.alpha||0, K);
+  gS.b = lerp(gS.b, e.beta||0, K);
+  gS.g = lerp(gS.g, e.gamma||0, K);
+  gA=gS.a; gB=gS.b; gG=gS.g;
+
+  // Heading: alpha is compass heading (0=North for absolute, varies otherwise)
+  // For deviceorientationabsolute: alpha=compass bearing (clockwise from North)
+  // We want: northOffset = -alpha so shot at azDeg=0 points to true North
+  const raw = e.alpha || 0;
+  headingSmooth = lerpAng(headingSmooth, raw, 0.08);
+  heading = headingSmooth;
+
+  // northOffset makes shot.azDeg=0 align to phone's current North
+  northOffset = heading;
+  compassReady = true;
+
+  // Compass dial
+  document.getElementById('compassNeedle')
+    .setAttribute('transform', `rotate(${-heading},22,22)`);
+  document.getElementById('northAngle').textContent =
+    Math.round(heading)+'°';
+}
+
+/* Device pitch/az from gyro */
+function deviceSphereDir() {
+  // beta = tilt front-back: 0=upright, 90=flat face-up, -90=face-down
+  // alpha = compass heading
+  const az    = (360 - gA + northOffset + 360) % 360; // normalise to shot frame
+  const pitch = Math.max(-90, Math.min(90, -(gB - 90))); // 90=tilted up at sky
+  return sphereDir(az, pitch);
+}
+
+function showUI() {
+  for(const id of ['cam','ret','topHud','sphereGuide','btm','thumbs']) {
+    const el = document.getElementById(id);
+    if(!el) continue;
+    el.style.display = ['btm','thumbs'].includes(id) ? 'flex' : 'block';
+  }
+  document.getElementById('compass').style.display = 'flex';
+}
+
+/* ══ SPHERE GRID (SVG overhead map) ══ */
+function drawSphereGrid() {
+  const svg = document.getElementById('sgSvg');
+  svg.innerHTML = '';
+
+  const W=300, H=155;
+  // 5 rows (rings), 8 cols max
+  const rowCount = RINGS_DEF.length;
+  const colCount = 8;
+  const mL=26, mR=8, mT=12, mB=10;
+  const gW=W-mL-mR, gH=H-mT-mB;
+
+  // Ring labels
+  RINGS_DEF.forEach((ring, ri) => {
+    const y = mT + (ri/(rowCount-1))*gH;
+    const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+    lbl.setAttribute('x','13');lbl.setAttribute('y',y+1);
+    lbl.setAttribute('font-family','JetBrains Mono');lbl.setAttribute('font-size','7');
+    lbl.setAttribute('fill',ring.col);lbl.setAttribute('text-anchor','middle');
+    lbl.setAttribute('dominant-baseline','central');
+    lbl.textContent = ring.id;
+    svg.appendChild(lbl);
+  });
+
+  // Faint grid lines
+  for(let ri=0;ri<rowCount;ri++){
+    const y=mT+(ri/(rowCount-1))*gH;
+    const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',mL);line.setAttribute('x2',W-mR);
+    line.setAttribute('y1',y);line.setAttribute('y2',y);
+    line.setAttribute('stroke','rgba(255,255,255,.04)');line.setAttribute('stroke-width','1');
+    svg.insertBefore(line, svg.firstChild);
+  }
+
+  // Shot nodes
+  SHOTS.forEach((shot, idx) => {
+    const ri = RINGS_DEF.findIndex(r=>r.id===shot.ring);
+    const shotInRing = SHOTS.filter(s=>s.ring===shot.ring);
+    const ci = shotInRing.indexOf(shot);
+    const cnt = shotInRing.length;
+
+    const cx = mL + (ci/(cnt-1||1))*gW;
+    const cy = mT + (ri/(rowCount-1))*gH;
+
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.setAttribute('transform',`translate(${cx},${cy})`);
+    g.setAttribute('class','snode');
+    g.dataset.idx = idx;
+
+    const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('class','ring');c.setAttribute('r','13');
+    c.setAttribute('stroke', shot.ringCol);c.setAttribute('stroke-width','1.2');
+    c.setAttribute('fill','rgba(6,8,16,.75)');
+    g.appendChild(c);
+
+    const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('y','0.5');t.textContent = shot.azLabel;
+    g.appendChild(t);
+
+    g.addEventListener('click', ()=>{ if(mode==='manual') selectShot(idx); });
+    svg.appendChild(g);
+  });
+}
+
+function refreshGrid() {
+  document.querySelectorAll('.snode').forEach(el => {
+    const idx=parseInt(el.dataset.idx);
+    const shot=SHOTS[idx];
+    el.setAttribute('class','snode');
+    if(captured[shot.id]) el.classList.add('captured');
+    const tgt = autoTargetIdx();
+    if(mode==='manual' && activeIdx===idx) el.classList.add('active');
+    if(mode==='auto' && tgt===idx && !captured[shot.id]) el.classList.add('active');
+  });
+}
+
+function autoTargetIdx() {
+  for(let i=0;i<SHOTS.length;i++) if(!captured[SHOTS[i].id]) return i;
+  return SHOTS.length;
+}
+
+/* ══ MODE ══ */
+function setMode(m) {
+  mode = m;
+  document.getElementById('tabM').classList.toggle('on',m==='manual');
+  document.getElementById('tabA').classList.toggle('on',m==='auto');
+
+  const autoEls = ['alignBox','guideArrow','pitchMeter','azMeter'];
+  autoEls.forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.style.display = m==='auto' ? 'flex' : 'none';
+  });
+
+  if(m==='auto'){
+    if(!gyroOn) initCompass();
+    activeIdx = null;
+    toast('AUTO — Phone will guide you to each position');
+  } else {
+    toast('MANUAL — Tap grid position, then capture');
+  }
+  refreshGrid(); updateStatus();
+}
+
+function selectShot(idx) {
+  activeIdx = idx;
+  refreshGrid(); updateStatus();
+}
+
+/* ══ GYRO UI UPDATE ══ */
+function updateAutoUI() {
+  const ti = autoTargetIdx();
+  if(ti >= SHOTS.length) return;
+  const tgt = SHOTS[ti];
+  const dev = deviceSphereDir();
+
+  // Dot product → angle
+  const dot = dev.x*tgt.dir.x + dev.y*tgt.dir.y + dev.z*tgt.dir.z;
+  const angDeg = Math.acos(Math.max(-1,Math.min(1,dot))) * 180/Math.PI;
+  const alignPct = Math.max(0, Math.min(100, Math.round(100 - angDeg*1.7)));
+
+  // Align box
+  document.getElementById('alignPct').textContent = alignPct+'%';
+  document.getElementById('alignPct').style.color =
+    alignPct>90?'var(--green)':alignPct>60?'var(--gold)':'var(--ice)';
+
+  // Dot offset inside ring (max 34px)
+  const maxR=34;
+  const ex=(dev.x-tgt.dir.x)*maxR*1.8, ey=-(dev.y-tgt.dir.y)*maxR*1.8;
+  const clx=Math.max(-maxR,Math.min(maxR,ex));
+  const cly=Math.max(-maxR,Math.min(maxR,ey));
+  document.getElementById('alignDot').style.transform=
+    `translate(calc(-50% + ${clx}px), calc(-50% + ${cly}px))`;
+
+  // Arrow direction: point from device dir toward target
+  const dx=tgt.dir.x-dev.x, dy=tgt.dir.y-dev.y, dz=tgt.dir.z-dev.z;
+  // project to screen: x-component = azimuth, y-component = pitch
+  const screenX = tgt.dir.x - dev.x;
+  const screenY = -(tgt.dir.y - dev.y);
+  const arrowAng = Math.atan2(screenX, screenY) * 180/Math.PI;
+
+  const arrowEl = document.getElementById('guideArrow');
+  arrowEl.style.display = alignPct>90 ? 'none' : 'flex';
+  document.getElementById('arrowPoly').setAttribute(
+    'transform', `rotate(${arrowAng},26,26)`);
+
+  // Instruction text
+  let instr;
+  const pitchOff = tgt.dir.y - dev.y;
+  const azVec = { x:dev.x, z:dev.z };
+  const tAz = { x:tgt.dir.x, z:tgt.dir.z };
+  const cross = dev.x*tgt.dir.z - dev.z*tgt.dir.x; // positive = need to turn left
+  if(alignPct>90){ instr='✓ HOLD STILL'; }
+  else if(Math.abs(pitchOff)>0.25){ instr = pitchOff>0 ? 'TILT UP ↑' : 'TILT DOWN ↓'; }
+  else { instr = cross<0 ? 'TURN RIGHT →' : 'TURN LEFT ←'; }
+  document.getElementById('arrowLabel').textContent = instr;
+  document.getElementById('arrowLabel').style.color =
+    alignPct>90?'var(--green)':alignPct>60?'var(--gold)':'var(--hot)';
+  document.getElementById('alignText').textContent =
+    alignPct>90?'✓ LOCKED — AUTO CAPTURE':
+    `TARGET: ${tgt.ring} ${tgt.azLabel} ${tgt.pitch>0?'+':''}${tgt.pitch}°`;
+
+  // Pitch meter
+  const pPct = Math.max(0,Math.min(100, 50+(gB-90)*0.8));
+  document.getElementById('pitchFill').style.height = pPct+'%';
+
+  // Az meters
+  const azOff = ((worldAz(tgt) - heading) + 360) % 360;
+  const azPct = Math.max(0,Math.min(100, 100-Math.min(azOff,360-azOff)));
+  document.getElementById('azFill').style.width = azPct+'%';
+  document.getElementById('azLabel').textContent = Math.round(azOff)+'°';
+
+  // Target ring
+  const tr = document.getElementById('targetRing');
+  tr.className = alignPct>90?'aligned':'';
+
+  // AUTO CAPTURE
+  if(alignPct>92 && !autoLock) {
+    autoLock=true;
+    setTimeout(()=>{
+      if(parseInt(document.getElementById('alignPct').textContent)>90)
+        doCapture(true);
+      setTimeout(()=>autoLock=false, 2400);
+    }, 650);
+  }
+}
+
+/* ══ MAIN LOOP ══ */
+function loop() {
+  if(mode==='auto' && gyroOn) updateAutoUI();
+  refreshGrid();
+  updateStatus();
+  requestAnimationFrame(loop);
+}
+
+/* ══ CAPTURE ══ */
+function doCapture(fromAuto=false) {
+  let shot;
+  if(mode==='auto'||fromAuto) {
+    const ti=autoTargetIdx();
+    if(ti>=SHOTS.length){ toast('All 36 shots captured!'); return; }
+    shot=SHOTS[ti];
+  } else {
+    if(activeIdx===null){ toast('Tap a grid position first'); return; }
+    shot=SHOTS[activeIdx];
+  }
+  if(captured[shot.id]){ toast('Position captured — choose another'); return; }
+
+  // Flash
+  const fl=document.getElementById('fl');
+  fl.classList.add('on'); setTimeout(()=>fl.classList.remove('on'),70);
+
+  const vid=document.getElementById('vid');
+  const cnv=document.getElementById('cap');
+  const W=vid.videoWidth||1920, H=vid.videoHeight||1080;
+  cnv.width=W; cnv.height=H;
+  const ctx=cnv.getContext('2d',{willReadFrequently:true});
+  ctx.filter='contrast(1.04) saturate(1.06)';
+  ctx.drawImage(vid,0,0,W,H);
+  ctx.filter='none';
+
+  captured[shot.id] = cnv.toDataURL('image/jpeg',0.97);
+
+  addThumb(captured[shot.id]);
+  updateProgress();
+  toast(`✓ ${shot.ring}·${shot.azLabel} ${shot.pitch>0?'+':''}${shot.pitch}°`);
+
+  if(Object.keys(captured).length===36)
+    setTimeout(()=>{ toast('🎉 36/36 — Open VR View!'); document.getElementById('vrBtn').classList.add('lit'); },800);
+}
+
+function addThumb(url) {
+  const rail=document.getElementById('thumbs');
+  const img=document.createElement('img'); img.src=url; img.className='th';
+  rail.appendChild(img); rail.scrollLeft=99999;
+}
+
+function updateProgress() {
+  const n=Object.keys(captured).length;
+  document.getElementById('pcnt').textContent=`${n} / 36`;
+  document.getElementById('pfill').style.width=(n/36*100)+'%';
+  document.getElementById('vShotCount').textContent=n+' SHOTS';
+}
+
+function updateStatus() {
+  const n=Object.keys(captured).length;
+  if(mode==='manual'){
+    document.getElementById('stHead').textContent='MANUAL';
+    if(activeIdx!==null){
+      const s=SHOTS[activeIdx];
+      document.getElementById('stBody').innerHTML=
+        `Selected: <b>${s.ring}·${s.azLabel} ${s.pitch>0?'+':''}${s.pitch}°</b><br>${36-n} shots left`;
+    } else {
+      document.getElementById('stBody').innerHTML=
+        `Tap grid position<br><b>${36-n} shots remaining</b>`;
+    }
+  } else {
+    const ti=autoTargetIdx();
+    document.getElementById('stHead').textContent='GYRO AUTO';
+    if(ti<SHOTS.length){
+      const s=SHOTS[ti]; const wa=Math.round(worldAz(s));
+      document.getElementById('stBody').innerHTML=
+        `Next → <b>${s.ring} ${s.azLabel} ${s.pitch>0?'+':''}${s.pitch}°</b><br>Bear: ${wa}° | ${36-n} left`;
+    } else {
+      document.getElementById('stBody').innerHTML='<b>All 36 shots done!</b>';
+    }
+  }
+}
+
+function resetAll() {
+  if(!Object.keys(captured).length) return;
+  if(!confirm('Reset all captured shots?')) return;
+  captured={};
+  document.getElementById('thumbs').innerHTML='';
+  activeIdx=null;
+  document.getElementById('vrBtn').classList.remove('lit');
+  drawSphereGrid(); updateProgress(); updateStatus();
+  toast('Reset complete');
+}
+
+/* ══ PINCH ZOOM ══ */
+let _pd=0,_pz=1;
+document.getElementById('cam').addEventListener('touchstart',e=>{
+  if(e.touches.length===2){_pd=td(e.touches);_pz=curZoom;}
+},{passive:true});
+document.getElementById('cam').addEventListener('touchmove',e=>{
+  if(e.touches.length===2) applyZoom(_pz*td(e.touches)/_pd);
+},{passive:true});
+function td(t){const dx=t[0].clientX-t[1].clientX,dy=t[0].clientY-t[1].clientY;return Math.sqrt(dx*dx+dy*dy)}
+async function applyZoom(z){
+  if(!vtrack)return;
+  try{
+    const c=vtrack.getCapabilities();
+    if(!c.zoom)return;
+    z=Math.max(c.zoom.min,Math.min(c.zoom.max,z));
+    await vtrack.applyConstraints({advanced:[{zoom:z}]});
+    curZoom=z;
+    const el=document.getElementById('zoom');
+    el.textContent=z.toFixed(1)+'×'; el.classList.add('show');
+    clearTimeout(window._zt); window._zt=setTimeout(()=>el.classList.remove('show'),1500);
+  }catch(e){}
+}
+
+/* ══ TOAST ══ */
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  clearTimeout(window._tt); window._tt=setTimeout(()=>el.classList.remove('show'),2600);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   WEBGL VR SKYBOX RENDERER
+   ── Equirectangular texture built from all captured shots
+   ── Full-sphere ray-casting fragment shader
+   ── Bicubic-like sampling with vignette + exposure
+   ── Smooth drag, pinch-zoom, auto-spin
+══════════════════════════════════════════════════════════════ */
+let gl=null, prog=null, tex=null;
+let vYaw=0, vPitch=0, vFov=75;
+let vDrag=false, vLX=0, vLY=0;
+let vSpin=true, rAF=null;
+
+const VS_SRC=`
+attribute vec2 a;varying vec2 v;
+void main(){v=a;gl_Position=vec4(a,0.,1.);}`;
+
+const FS_SRC=`
+precision highp float;
+varying vec2 v;
+uniform sampler2D u_tex;
+uniform float u_yaw,u_pitch,u_fov;
+uniform vec2 u_res;
+const float PI=3.14159265358979323846;
+const vec2 TSIZE=vec2(1./2048.,1./1024.);
+
+mat3 rotY(float a){float c=cos(a),s=sin(a);return mat3(c,0.,s,0.,1.,0.,-s,0.,c);}
+mat3 rotX(float a){float c=cos(a),s=sin(a);return mat3(1.,0.,0.,0.,c,-s,0.,s,c);}
+
+// Smooth bicubic-ish via 4-tap tent filter
+vec4 sampleSmooth(vec2 uv){
+  // wrap X seamlessly
+  uv.x=fract(uv.x+10.);
+  uv.y=clamp(uv.y,0.001,0.999);
+  vec2 px=uv/TSIZE;
+  vec2 i=floor(px); vec2 f=px-i; f=f*f*(3.-2.*f); // smoothstep
+  vec2 u0=(i+0.5)*TSIZE, u1=(i+1.5)*TSIZE;
+  u1.x=fract(u1.x+10.);
+  return mix(
+    mix(texture2D(u_tex,vec2(u0.x,u0.y)),texture2D(u_tex,vec2(u1.x,u0.y)),f.x),
+    mix(texture2D(u_tex,vec2(u0.x,u1.y)),texture2D(u_tex,vec2(u1.x,u1.y)),f.x),
+    f.y);
+}
+
+void main(){
+  vec2 fc=gl_FragCoord.xy;
+  // Correct aspect
+  float aspect=u_res.x/u_res.y;
+  vec2 ndc=vec2((fc.x/u_res.x-.5)*aspect*2., (fc.y/u_res.y-.5)*2.);
+  float f=1./tan(u_fov*.5*PI/180.);
+  vec3 rd=normalize(vec3(ndc.x,ndc.y,f));
+  rd=rotY(-u_yaw*PI/180.)*rotX(-u_pitch*PI/180.)*rd;
+
+  float lon=atan(rd.x,rd.z);
+  float lat=asin(clamp(rd.y,-1.,1.));
+  vec2 uv=vec2((lon+PI)/(2.*PI),(PI*.5-lat)/PI);
+
+  vec4 col=sampleSmooth(uv);
+
+  // Reinhard tone-map
+  col.rgb=col.rgb/(col.rgb+vec3(0.85));
+  // Gamma 2.2
+  col.rgb=pow(max(col.rgb,vec3(0.)),vec3(1./2.2));
+  // Contrast micro-adjust
+  col.rgb=col.rgb*1.04-0.02;
+
+  // Vignette (very subtle)
+  vec2 cv=(fc/u_res-.5)*2.;
+  float vg=1.-dot(cv,cv)*.10;
+  gl_FragColor=vec4(clamp(col.rgb*vg,0.,1.),1.);
+}`;
+
+function initGL(){
+  const c=document.getElementById('glc');
+  gl=c.getContext('webgl',{antialias:true,preserveDrawingBuffer:false,powerPreference:'high-performance'});
+  if(!gl) return false;
+
+  function mkSh(type,src){
+    const s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  prog=gl.createProgram();
+  gl.attachShader(prog,mkSh(gl.VERTEX_SHADER,VS_SRC));
+  gl.attachShader(prog,mkSh(gl.FRAGMENT_SHADER,FS_SRC));
+  gl.linkProgram(prog); gl.useProgram(prog);
+
+  const buf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const loc=gl.getAttribLocation(prog,'a');
+  gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+
+  tex=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);  // seamless equirect wrap
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+
+  return true;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   BUILD EQUIRECT — Proper weighted blend (no seams / no frames)
+
+   Algorithm:
+   1. For every pixel in the equirect map, compute its sphere dir
+   2. For each captured shot, compute angular distance from that dir
+   3. Weight = smooth cosine falloff of angular distance
+   4. Accumulate (color × weight) and total weight separately
+   5. Final color = accumulated / totalWeight  →  seamless blend
+   
+   This is equivalent to a proper spherical weighted average —
+   no rectangular patches, no hard edges, no visible framing.
+══════════════════════════════════════════════════════════════ */
+function buildEquiRect(cb){
+  // Downsample for speed — shader bilinear handles the rest
+  const TW=2048, TH=1024;
+
+  // Load all images first, then process
+  const ids=Object.keys(captured);
+  if(!ids.length){
+    const oc=document.createElement('canvas'); oc.width=TW; oc.height=TH;
+    const ctx=oc.getContext('2d');
+    ctx.fillStyle='#080d18'; ctx.fillRect(0,0,TW,TH);
+    cb(oc); return;
+  }
+
+  let loaded=0;
+  const shotImgs=[]; // {shot, imgData, iw, ih}
+
+  ids.forEach(id=>{
+    const shot=SHOTS.find(s=>s.id===id);
+    if(!shot){loaded++;if(loaded===ids.length)composite();return;}
+    const img=new Image();
+    img.onload=()=>{
+      // Decode into ImageData at fixed internal res
+      const iw=512, ih=256;
+      const tmp=document.createElement('canvas'); tmp.width=iw; tmp.height=ih;
+      const tc=tmp.getContext('2d');
+      tc.drawImage(img,0,0,iw,ih);
+      const idata=tc.getImageData(0,0,iw,ih);
+      const waz=(shot.azDeg+northOffset+360)%360;
+      shotImgs.push({
+        shot,
+        data:idata.data,
+        iw, ih,
+        // precompute shot center direction in radians
+        azRad: waz*Math.PI/180,
+        pitchRad: shot.pitch*Math.PI/180,
+        // half-angle coverage in radians (FOV / 2)
+        halfH: 38*Math.PI/180,  // ~75° horizontal half
+        halfV: 28*Math.PI/180,  // ~55° vertical half
+      });
+      loaded++;
+      if(loaded===ids.length) composite();
+    };
+    img.onerror=()=>{loaded++;if(loaded===ids.length)composite();};
+    img.src=captured[id];
+  });
+
+  function composite(){
+    const oc=document.createElement('canvas'); oc.width=TW; oc.height=TH;
+    const ctx=oc.getContext('2d');
+    const out=ctx.createImageData(TW,TH);
+    const od=out.data;
+
+    // Accumulator arrays
+    const accR=new Float32Array(TW*TH);
+    const accG=new Float32Array(TW*TH);
+    const accB=new Float32Array(TW*TH);
+    const accW=new Float32Array(TW*TH);
+
+    // For each shot, stamp its contribution onto the accumulators
+    shotImgs.forEach(si=>{
+      const {azRad,pitchRad,halfH,halfV,data,iw,ih}=si;
+      // Shot center unit vector
+      const scx=Math.sin(azRad)*Math.cos(pitchRad);
+      const scy=Math.sin(pitchRad);
+      const scz=Math.cos(azRad)*Math.cos(pitchRad);
+
+      // Determine bounding box in equirect space (+ margin)
+      const marginH=halfH*1.1, marginV=halfV*1.1;
+      const waz=(si.shot.azDeg+northOffset+360)%360;
+      const pitch=si.shot.pitch;
+
+      const lonC=azRad;
+      const latC=pitchRad;
+      const lonMin=lonC-marginH, lonMax=lonC+marginH;
+      const latMin=latC-marginV, latMax=latC+marginV;
+
+      // equirect pixel range
+      const xMin=Math.max(0,  Math.floor(((lonMin+Math.PI)/(2*Math.PI))*TW));
+      const xMax=Math.min(TW-1,Math.ceil( ((lonMax+Math.PI)/(2*Math.PI))*TW));
+      const yMin=Math.max(0,  Math.floor(((Math.PI/2-latMax)/Math.PI)*TH));
+      const yMax=Math.min(TH-1,Math.ceil( ((Math.PI/2-latMin)/Math.PI)*TH));
+
+      for(let py=yMin;py<=yMax;py++){
+        const lat= Math.PI/2 - (py/TH)*Math.PI;
+        const cosLat=Math.cos(lat), sinLat=Math.sin(lat);
+
+        for(let px=xMin;px<=xMax;px++){
+          const lon=(px/TW)*2*Math.PI - Math.PI;
+          // Pixel dir on sphere
+          const dx=Math.sin(lon)*cosLat;
+          const dy=sinLat;
+          const dz=Math.cos(lon)*cosLat;
+
+          // Angular distance from shot center
+          const dot=dx*scx+dy*scy+dz*scz;
+          const ang=Math.acos(Math.max(-1,Math.min(1,dot)));
+
+          // Max angular radius for this shot
+          const maxAng=Math.max(halfH,halfV)*1.05;
+          if(ang>maxAng) continue;
+
+          // Weight: smooth cosine — 1 at center, 0 at edge
+          // smoothstep for ultra-soft falloff
+          const t=ang/maxAng;
+          const w=1-t*t*(3-2*t); // smoothstep³
+          const w2=w*w;           // sharper center, softer edge
+
+          // Project pixel dir back into shot's local UV
+          // Rotate dir into shot's local frame
+          // Local frame: shot center = (0,0,1) after rotation
+          // Simplified: use az/pitch offsets
+          const dAz=lon-lonC;
+          const dLat=lat-latC;
+          // Map to [0..1] UV in shot image
+          const u=0.5 + dAz/(halfH*2);
+          const vv=0.5 - dLat/(halfV*2);
+          if(u<0||u>1||vv<0||vv>1) continue;
+
+          // Bilinear sample from shot image
+          const sx=(u*(iw-1)), sy=(vv*(ih-1));
+          const sx0=Math.floor(sx), sy0=Math.floor(sy);
+          const sx1=Math.min(sx0+1,iw-1), sy1=Math.min(sy0+1,ih-1);
+          const fx=sx-sx0, fy=sy-sy0;
+          const i00=(sy0*iw+sx0)*4, i10=(sy0*iw+sx1)*4;
+          const i01=(sy1*iw+sx0)*4, i11=(sy1*iw+sx1)*4;
+          const r=data[i00]*(1-fx)*(1-fy)+data[i10]*fx*(1-fy)+data[i01]*(1-fx)*fy+data[i11]*fx*fy;
+          const g=data[i00+1]*(1-fx)*(1-fy)+data[i10+1]*fx*(1-fy)+data[i01+1]*(1-fx)*fy+data[i11+1]*fx*fy;
+          const b=data[i00+2]*(1-fx)*(1-fy)+data[i10+2]*fx*(1-fy)+data[i01+2]*(1-fx)*fy+data[i11+2]*fx*fy;
+
+          const idx2=py*TW+px;
+          accR[idx2]+=r*w2; accG[idx2]+=g*w2; accB[idx2]+=b*w2;
+          accW[idx2]+=w2;
+        }
+      }
+
+      // Also handle 360 wrap: if shot near lon=±π boundary, stamp shifted copy
+      if(lonMin<-Math.PI||lonMax>Math.PI){
+        // Already handled by lonMin/lonMax clamp — but stamp a second pass shifted ±2π
+        const shiftPx=TW*(lonMin<-Math.PI?1:-1);
+        for(let py=yMin;py<=yMax;py++){
+          const lat=Math.PI/2-(py/TH)*Math.PI;
+          const cosLat=Math.cos(lat),sinLat=Math.sin(lat);
+          for(let px2=0;px2<TW;px2++){
+            const px3=px2+shiftPx;
+            if(px3<0||px3>=TW) continue;
+            const lon2=(px2/TW)*2*Math.PI-Math.PI;
+            const dx=Math.sin(lon2)*cosLat,dy=sinLat,dz=Math.cos(lon2)*cosLat;
+            const dot=dx*scx+dy*scy+dz*scz;
+            const ang=Math.acos(Math.max(-1,Math.min(1,dot)));
+            const maxAng=Math.max(halfH,halfV)*1.05;
+            if(ang>maxAng) continue;
+            const t=ang/maxAng; const w=(1-t*t*(3-2*t)); const w2=w*w;
+            const dAz=lon2-lonC, dLat=lat-latC;
+            const u=0.5+dAz/(halfH*2), vv=0.5-dLat/(halfV*2);
+            if(u<0||u>1||vv<0||vv>1) continue;
+            const sx=(u*(iw-1)),sy2=(vv*(ih-1));
+            const sx0=Math.floor(sx),sy0=Math.floor(sy2);
+            const sx1=Math.min(sx0+1,iw-1),sy1=Math.min(sy0+1,ih-1);
+            const fx=sx-sx0,fy=sy2-sy0;
+            const i00=(sy0*iw+sx0)*4,i10=(sy0*iw+sx1)*4,i01=(sy1*iw+sx0)*4,i11=(sy1*iw+sx1)*4;
+            const r=data[i00]*(1-fx)*(1-fy)+data[i10]*fx*(1-fy)+data[i01]*(1-fx)*fy+data[i11]*fx*fy;
+            const g=data[i00+1]*(1-fx)*(1-fy)+data[i10+1]*fx*(1-fy)+data[i01+1]*(1-fx)*fy+data[i11+1]*fx*fy;
+            const b=data[i00+2]*(1-fx)*(1-fy)+data[i10+2]*fx*(1-fy)+data[i01+2]*(1-fx)*fy+data[i11+2]*fx*fy;
+            const idx2=py*TW+px3;
+            accR[idx2]+=r*w2;accG[idx2]+=g*w2;accB[idx2]+=b*w2;accW[idx2]+=w2;
+          }
+        }
+      }
+    });
+
+    // Normalize + fill uncovered pixels with gradient
+    for(let i=0;i<TW*TH;i++){
+      const w=accW[i];
+      const o=i*4;
+      if(w>0.001){
+        od[o  ]=Math.round(accR[i]/w);
+        od[o+1]=Math.round(accG[i]/w);
+        od[o+2]=Math.round(accB[i]/w);
+        od[o+3]=255;
+      } else {
+        // Uncovered — fill with sky/ground gradient
+        const py=Math.floor(i/TW);
+        const t=py/TH;
+        const sky=[8,13,24], gnd=[6,8,14];
+        od[o  ]=Math.round(sky[0]+(gnd[0]-sky[0])*t);
+        od[o+1]=Math.round(sky[1]+(gnd[1]-sky[1])*t);
+        od[o+2]=Math.round(sky[2]+(gnd[2]-sky[2])*t);
+        od[o+3]=255;
+      }
+    }
+
+    ctx.putImageData(out,0,0);
+    cb(oc);
+  }
+}
+
+function uploadTex(oc){
+  gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,oc);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  const ext=gl.getExtension('EXT_texture_filter_anisotropic')||
+             gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+  if(ext){
+    const max=gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
+    gl.texParameterf(gl.TEXTURE_2D,ext.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(max,8));
+  }
+}
+
+let vrLoaded=false;
+function openViewer(){
+  const n=Object.keys(captured).length;
+  if(!n){toast('No shots yet'); return;}
+  document.getElementById('vwr').classList.add('open');
+  updateProgress();
+
+  if(!gl&&!initGL()){toast('WebGL unavailable');return;}
+
+  const q = n>=36?'FULL 360°':n>=18?'PARTIAL — '+n+' shots':n+' shots (sparse)';
+  document.getElementById('vrq').textContent=q;
+  document.getElementById('vrq').style.color = n>=36?'var(--green)':n>=18?'var(--gold)':'var(--hot)';
+
+  vrLoaded=false;
+  toast('Blending '+n+' shots — computing spherical weights...');
+  if(!rAF) vrLoop();
+  setupVRControls();
+  setTimeout(()=>{
+    buildEquiRect(oc=>{
+      uploadTex(oc); vrLoaded=true;
+      toast('✓ Seamless panorama ready');
+    });
+  },120);
+}
+
+function closeViewer(){
+  document.getElementById('vwr').classList.remove('open');
+  cancelAnimationFrame(rAF); rAF=null; vrLoaded=false;
+}
+
+function toggleAutoSpin(){vSpin=!vSpin; toast(vSpin?'Auto-spin ON':'Auto-spin OFF');}
+
+function vrLoop(){
+  const c=document.getElementById('glc');
+  if(!document.getElementById('vwr').classList.contains('open')){rAF=null;return;}
+  if(vrLoaded){
+    c.width=c.offsetWidth; c.height=c.offsetHeight;
+    gl.viewport(0,0,c.width,c.height);
+    gl.useProgram(prog);
+    gl.uniform1f(gl.getUniformLocation(prog,'u_yaw'),  vYaw);
+    gl.uniform1f(gl.getUniformLocation(prog,'u_pitch'),vPitch);
+    gl.uniform1f(gl.getUniformLocation(prog,'u_fov'),  vFov);
+    gl.uniform2f(gl.getUniformLocation(prog,'u_res'),  c.width,c.height);
+    gl.uniform1i(gl.getUniformLocation(prog,'u_tex'),  0);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  }
+  if(vSpin&&!vDrag) vYaw+=0.035;
+  vPitch=Math.max(-88,Math.min(88,vPitch));
+  rAF=requestAnimationFrame(vrLoop);
+}
+
+let _vcBound=false;
+function setupVRControls(){
+  if(_vcBound) return; _vcBound=true;
+  const c=document.getElementById('glc');
+  c.addEventListener('mousedown',e=>{vDrag=true;vSpin=false;vLX=e.clientX;vLY=e.clientY});
+  c.addEventListener('mousemove',e=>{if(!vDrag)return;vYaw+=(e.clientX-vLX)*.22;vPitch-=(e.clientY-vLY)*.22;vLX=e.clientX;vLY=e.clientY});
+  window.addEventListener('mouseup',()=>vDrag=false);
+  c.addEventListener('wheel',e=>{vFov=Math.max(20,Math.min(115,vFov+e.deltaY*.04));},{passive:true});
+  let t0x=0,t0y=0,p0=0;
+  c.addEventListener('touchstart',e=>{
+    vSpin=false;
+    if(e.touches.length===1){vDrag=true;t0x=e.touches[0].clientX;t0y=e.touches[0].clientY;}
+    if(e.touches.length===2) p0=td(e.touches);
+    e.preventDefault();
+  },{passive:false});
+  c.addEventListener('touchmove',e=>{
+    if(e.touches.length===1&&vDrag){vYaw+=(e.touches[0].clientX-t0x)*.32;vPitch-=(e.touches[0].clientY-t0y)*.32;t0x=e.touches[0].clientX;t0y=e.touches[0].clientY;}
+    if(e.touches.length===2){const d=td(e.touches);vFov=Math.max(20,Math.min(115,vFov*(p0/d)));p0=d;}
+    e.preventDefault();
+  },{passive:false});
+  c.addEventListener('touchend',()=>vDrag=false);
+
+  // Gyro-driven VR viewing when in viewer
+  window.addEventListener('deviceorientation',e=>{
+    if(!document.getElementById('vwr').classList.contains('open')) return;
+    if(vDrag) return;
+    // Use device orientation to control VR view naturally
+    // alpha=heading, beta=tilt
+    vYaw   = -(e.alpha||0);
+    vPitch = Math.max(-88,Math.min(88,(e.beta||0)-90));
+  },true);
+}
+</script>
+</body>
+</html>
